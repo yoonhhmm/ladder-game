@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>사다리 게임</title>
+<style>
+body {
+    text-align: center;
+    font-family: sans-serif;
+    background: black;
+    color: white;
+}
+canvas {
+    border: 2px solid white;
+    margin-top: 20px;
+    background: gray;
+}
+button {
+    padding: 8px 15px;
+    margin: 5px;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>🎉 사다리 게임 🎉</h1>
+
+<div>
+참가자:<br>
+<input type="text" id="players" size="50" value="빨강, 파랑, 노랑, 흰색"><br>
+결과:<br>
+<input type="text" id="results" size="50" value="다음기회에, 다음기회에, 당첨, 다음기회에"><br>
+<button onclick="setupGame()">사다리 생성</button>
+</div>
+
+<div id="playerButtons"></div>
+
+<canvas id="ladderCanvas" width="900" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("ladderCanvas");
+const ctx = canvas.getContext("2d");
+
+let players = [];
+let results = [];
+let ladder = [];
+let stepX, topY = 100, bottomY = 400;
+let colors = ["red","blue","yellow","white"];
+
+/* ✅ 고정 Seed 랜덤 */
+let seedValue = 7777;
+function seededRandom() {
+    seedValue = (seedValue * 16807) % 2147483647;
+    return (seedValue - 1) / 2147483646;
+}
+
+function resetSeed() {
+    seedValue = 7777;
+}
+
+function setupGame() {
+
+    resetSeed();
+    ladder = [];
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = "black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    players = document.getElementById("players").value.split(",").map(v=>v.trim());
+    results = document.getElementById("results").value.split(",").map(v=>v.trim());
+
+    if(players.length !== results.length){
+        alert("참가자 수와 결과 수가 같아야 합니다!");
+        return;
+    }
+
+    stepX = canvas.width/(players.length+1);
+
+    ctx.strokeStyle="white";
+    ctx.fillStyle="white";
+    ctx.lineWidth=2;
+    ctx.font="bold 16px sans-serif";
+    ctx.textAlign="center";
+
+    // 세로줄 애니메이션
+    let i=0;
+    let drawVertical = setInterval(()=>{
+        if(i>=players.length){
+            clearInterval(drawVertical);
+            drawHorizontal();
+            return;
+        }
+        let x = stepX*(i+1);
+        ctx.beginPath();
+        ctx.moveTo(x,topY);
+        ctx.lineTo(x,bottomY);
+        ctx.stroke();
+        ctx.fillText(players[i],x,70);
+        ctx.fillText(results[i],x,450);
+        i++;
+    },200);
+}
+
+function drawHorizontal(){
+    let y = topY+30;
+
+    let drawH = setInterval(()=>{
+        if(y>=bottomY){
+            clearInterval(drawH);
+            createButtons();
+            return;
+        }
+
+        for(let i=0;i<players.length-1;i++){
+            if(seededRandom()>0.6){
+                ladder.push({x:i,y:y});
+                ctx.beginPath();
+                ctx.moveTo(stepX*(i+1),y);
+                ctx.lineTo(stepX*(i+2),y);
+                ctx.stroke();
+            }
+        }
+        y+=40;
+    },150);
+}
+
+function createButtons(){
+    const div=document.getElementById("playerButtons");
+    div.innerHTML="<h3>👇 클릭해서 내려가기 👇</h3>";
+
+    players.forEach((name,index)=>{
+        const btn=document.createElement("button");
+        btn.innerText=name;
+        btn.onclick=()=>startAnimation(index);
+        div.appendChild(btn);
+    });
+}
+
+async function startAnimation(startIndex){
+
+    let xIndex=startIndex;
+    let x=stepX*(xIndex+1);
+    let y=topY;
+
+    ctx.strokeStyle=colors[startIndex%colors.length];
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+
+    while(y<bottomY){
+        y+=5;
+
+        ladder.forEach(line=>{
+            if(Math.abs(line.y-y)<5){
+                if(line.x===xIndex){
+                    xIndex++;
+                    x=stepX*(xIndex+1);
+                }else if(line.x===xIndex-1){
+                    xIndex--;
+                    x=stepX*(xIndex+1);
+                }
+            }
+        });
+
+        ctx.lineTo(x,y);
+        ctx.stroke();
+        await new Promise(r=>setTimeout(r,10));
+    }
+
+    if(results[xIndex]==="당첨"){
+        firework();
+    }
+
+    showResult(players[startIndex], results[xIndex]);
+}
+
+/* 🎆 폭죽 효과 */
+function firework(){
+    for(let i=0;i<50;i++){
+        let x=Math.random()*canvas.width;
+        let y=Math.random()*canvas.height/2;
+        ctx.beginPath();
+        ctx.arc(x,y,Math.random()*4,0,Math.PI*2);
+        ctx.fillStyle=`hsl(${Math.random()*360},100%,50%)`;
+        ctx.fill();
+    }
+}
+
+function showResult(player, result){
+
+    // 어두운 반투명 배경
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    if(result === "당첨"){
+        firework();
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = result === "당첨" ? "gold" : "white";
+
+    ctx.font = "bold 60px sans-serif";
+    ctx.fillText(player, canvas.width/2, canvas.height/2 - 40);
+
+    ctx.font = "bold 80px sans-serif";
+    ctx.fillText(result, canvas.width/2, canvas.height/2 + 60);
+}
+
+</script>
+
+</body>
+</html>
